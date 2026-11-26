@@ -4,6 +4,34 @@ import { operationalPhone, sourceClassification, sectionResources } from "@/lib/
 import type { Resource } from "@/lib/geo-data";
 
 describe("geographic hierarchy", () => {
+  it("Wichita inherits verified county and Kansas operational resources", () => {
+    const resources = resourcesFor("US-KS-WICHITA", BASE_LOCATIONS);
+    for (const id of ["ks-sedgwick-sheriff", "ks-sedgwick-em", "ks-sedgwick-alerts", "ks-sedgwick-incidents", "ks-khp", "ks-kandrive"]) {
+      const resource = resources.find((r) => r.id === id);
+      if (!resource) throw new Error(`Missing inherited resource: ${id}`);
+      expect(sourceClassification(resource)).toBe("Official Primary Source");
+      expect(resource.lastVerified).toBe("2026-11-26");
+      expect(resource.evidenceUrl).toBe(resource.url);
+    }
+  });
+
+  it("sheriff and highway patrol expose documented general contacts", () => {
+    const resources = resourcesFor("US-KS-WICHITA", BASE_LOCATIONS);
+    const sheriff = resources.find((r) => r.id === "ks-sedgwick-sheriff");
+    const patrol = resources.find((r) => r.id === "ks-khp");
+    if (!sheriff || !patrol) throw new Error("County/state contacts missing");
+    expect(operationalPhone(sheriff)?.number).toBe("316-660-3900");
+    expect(operationalPhone(patrol)?.number).toBe("785-296-6800");
+    expect(sectionResources("Social Intelligence", resources).map((r) => r.id)).toEqual(expect.arrayContaining([sheriff.id, patrol.id]));
+  });
+
+  it("county alerts and Kansas transportation appear in their intelligence sections", () => {
+    const resources = resourcesFor("US-KS-WICHITA", BASE_LOCATIONS);
+    expect(sectionResources("Emergency Management", resources).map((r) => r.id)).toEqual(expect.arrayContaining(["ks-sedgwick-em", "ks-sedgwick-alerts"]));
+    expect(sectionResources("Transportation", resources).find((r) => r.id === "ks-kandrive")?.accessMode).toBe("External incident map");
+    expect(resources.find((r) => r.id === "ks-sedgwick-incidents")?.accessMode).toBe("Static resource");
+  });
+
   it("Wichita resolves to Wichita → Sedgwick County → Kansas → United States", () => {
     expect(lineage("US-KS-WICHITA", BASE_LOCATIONS).map((l) => l.name)).toEqual([
       "Wichita",
